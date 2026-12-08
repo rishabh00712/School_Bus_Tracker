@@ -1,0 +1,60 @@
+CREATE TABLE users (
+    user_id     SERIAL PRIMARY KEY,
+    role        VARCHAR(10)  NOT NULL CHECK (role IN ('ADMIN','PARENT','DRIVER')),
+    email       VARCHAR(255) NOT NULL UNIQUE,
+    password    VARCHAR(255) NOT NULL,          -- bcrypt/argon2 hash
+    created_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE bus (
+    bus_id      SERIAL PRIMARY KEY,
+    bus_num     VARCHAR(20) NOT NULL UNIQUE,
+    is_active   BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE route (
+    route_id    SERIAL PRIMARY KEY,
+    route_name  VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE stop (
+    stop_id     SERIAL PRIMARY KEY,
+    route_id    INT NOT NULL REFERENCES route(route_id) ON DELETE CASCADE,
+    stop_name   VARCHAR(100) NOT NULL,
+    stop_index  NUMERIC(20,10) NOT NULL,        -- 1, 2, 1.5, 1.25 ...
+    lat         DOUBLE PRECISION NOT NULL,
+    lng         DOUBLE PRECISION NOT NULL,
+    UNIQUE (route_id, stop_index)
+);
+
+CREATE TABLE student (
+    student_id    SERIAL PRIMARY KEY,
+    student_name  VARCHAR(100) NOT NULL
+);
+
+CREATE TABLE trip (
+    trip_id     SERIAL PRIMARY KEY,
+    driver_id   INT NOT NULL REFERENCES users(user_id),
+    route_id    INT NOT NULL REFERENCES route(route_id),
+    bus_id      INT NOT NULL REFERENCES bus(bus_id),
+    trip_date   DATE NOT NULL,
+    status      VARCHAR(10) NOT NULL DEFAULT 'ONGOING'
+                CHECK (status IN ('ONGOING','COMPLETED','FAILED')),
+    started_at  TIMESTAMP,
+    ended_at    TIMESTAMP,
+    last_lat    DOUBLE PRECISION,
+    last_lng    DOUBLE PRECISION,
+    CHECK (ended_at IS NULL OR started_at IS NULL OR ended_at >= started_at)
+);
+
+CREATE TABLE parent_stop (
+    parent_id   INT NOT NULL REFERENCES users(user_id)       ON DELETE CASCADE,
+    stop_id     INT NOT NULL REFERENCES stop(stop_id)        ON DELETE CASCADE,
+    student_id  INT NOT NULL REFERENCES student(student_id)  ON DELETE CASCADE,
+    PRIMARY KEY (parent_id, stop_id, student_id)
+);
+
+CREATE INDEX idx_trip_driver_date ON trip(driver_id, trip_date);
+CREATE INDEX idx_trip_status      ON trip(status);
+CREATE INDEX idx_parent_stop_stop ON parent_stop(stop_id);
+CREATE INDEX idx_parent_stop_student ON parent_stop(student_id);
